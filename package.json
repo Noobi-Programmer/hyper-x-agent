@@ -1,0 +1,17 @@
+{
+  "name": "hyper-x-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Antigravity-first superpowers harness with seamless cross-agent Markdown skills",
+  "scripts": {
+    "validate": "bun run scripts/validate-harness.mjs",
+    "install:target": "bun run scripts/install-harness.mjs",
+    "audit": "bun run .agents/skills/adversarial-qa/scripts/audit-static.mjs",
+    "plugin:check": "bun run scripts/validate-harness.mjs && agy plugin validate ."
+  },
+  "engines": {
+    "bun": ">=1.1.0",
+    "node": ">=20.0.0"
+  }
+}
