@@ -16,9 +16,14 @@
 - `qa-adversarial` — Static secret/type audit + `tsc` + `390x844` Playwright gate
 
 ### Skills (`.agents/skills/`)
-- `hackathon-motion-director` — Remotion MP4 explainer videos + local Kokoro-82M TTS
+- `hackathon-motion-director` & `remotion-resolve-overlays` — Remotion MP4 explainers & transparent DaVinci Resolve overlays
 - `ppt-creator` — 16:9 interactive HTML & native `.pptx` slide decks
 - `media-asset-harvester` — Zero-login PNG/video/audio/Lottie harvesting + FFmpeg
+- `mcp-skill-safety-vetting` — 6-point MCP/skill audit & NVIDIA SkillSpector quarantine gate
+- `agent-guardrails-defense` — 3-layer permission deny rules, `PreToolUse` hooks & security scanner
+- `mcp-server-wiring` — Cross-agent GitHub, Filesystem & Paper Desktop MCP setup
+- `local-rag-fastapi` — `$0`-tier Ollama + ChromaDB + FastAPI RAG pipeline
+- `structured-prompt-patterns` — Role, Iterative, Chain-of-Thought & Adversarial prompting
 - `contract-architect`, `sarvam-voice-pipeline`, `accessible-clinical-ui`, `google-ai-search`, `adversarial-qa`
 
 ## Quickstart
