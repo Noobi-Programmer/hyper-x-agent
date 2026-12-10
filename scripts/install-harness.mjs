@@ -60,13 +60,18 @@ const resolvedMcp = mcpTemplate
 fs.writeFileSync(path.join(antigravityDir, "mcp_config.json"), resolvedMcp, "utf8");
 console.log(`Generated: ${path.join(antigravityDir, "mcp_config.json")}`);
 
-// 3. Copy geminiPool.ts into src/lib/geminiPool.ts if src/ exists
+// 3. Copy geminiPool.ts and freeLlmRouter.ts into src/lib/ if src/ exists
 const srcLibDir = path.join(targetRoot, "src", "lib");
 if (fs.existsSync(path.join(targetRoot, "src"))) {
   fs.mkdirSync(srcLibDir, { recursive: true });
-  const destPool = path.join(srcLibDir, "geminiPool.ts");
-  fs.copyFileSync(path.join(HARNESS_ROOT, "templates", "geminiPool.ts"), destPool);
-  console.log(`Installed: ${destPool}`);
+  for (const tpl of ["geminiPool.ts", "freeLlmRouter.ts"]) {
+    const srcPath = path.join(HARNESS_ROOT, "templates", tpl);
+    if (fs.existsSync(srcPath)) {
+      const destPath = path.join(srcLibDir, tpl);
+      fs.copyFileSync(srcPath, destPath);
+      console.log(`Installed: ${destPath}`);
+    }
+  }
 }
 
 // 4. Ensure plans/ directory exists for Architect contract locks

@@ -24,6 +24,7 @@
 - `mcp-server-wiring` — Cross-agent GitHub, Filesystem & Paper Desktop MCP setup
 - `local-rag-fastapi` — `$0`-tier Ollama + ChromaDB + FastAPI RAG pipeline
 - `structured-prompt-patterns` — Role, Iterative, Chain-of-Thought & Adversarial prompting
+- `openmausbot-setup` — Quarantine-vetted `OpenMausBot` setup with free-tier/local routing (`templates/freeLlmRouter.ts`)
 - `contract-architect`, `sarvam-voice-pipeline`, `accessible-clinical-ui`, `google-ai-search`, `adversarial-qa`
 
 ## Quickstart
