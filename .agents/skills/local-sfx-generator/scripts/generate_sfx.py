@@ -56,8 +56,8 @@ def postprocess_for_davinci(raw_wav: Path, final_wav: Path) -> None:
 
 def generate_with_tangoflux(prompt: str, duration: float, steps: int, raw_wav: Path) -> None:
     try:
+        import soundfile as sf
         import torch
-        import torchaudio
         from tangoflux import TangoFluxInference
     except ImportError as exc:
         raise SystemExit(
@@ -70,17 +70,19 @@ def generate_with_tangoflux(prompt: str, duration: float, steps: int, raw_wav: P
     model = TangoFluxInference(name="declare-lab/TangoFlux", device=device)
 
     try:
-        if hasattr(model, "model") and hasattr(model.model, "to"):
-            model.model.to(dtype=torch.float16 if device == "cuda" else torch.float32)
         if hasattr(model, "offload_model_to_cpu"):
             model.offload_model_to_cpu()
 
         with torch.inference_mode():
-            audio = model.generate(prompt, steps=steps, duration=clamped_duration)
+            if device == "cuda":
+                with torch.amp.autocast("cuda", dtype=torch.float16):
+                    audio = model.generate(prompt, steps=steps, duration=clamped_duration)
+            else:
+                audio = model.generate(prompt, steps=steps, duration=clamped_duration)
 
         if audio.dim() == 1:
             audio = audio.unsqueeze(0)
-        torchaudio.save(str(raw_wav), audio.detach().cpu().float(), 44100)
+        sf.write(str(raw_wav), audio.detach().cpu().float().numpy().T, 44100)
         if device == "cuda":
             peak_gb = torch.cuda.max_memory_allocated() / (1024**3)
             print(f"[INFO] Peak CUDA VRAM allocated: {peak_gb:.2f} GB")
