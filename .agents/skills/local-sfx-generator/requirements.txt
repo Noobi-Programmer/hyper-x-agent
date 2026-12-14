@@ -1,0 +1,8 @@
+tangoflux>=0.1.0
+torch>=2.3.0
+torchaudio>=2.3.0
+soundfile>=0.12.1
+transformers>=4.44.0
+accelerate>=0.33.0
+# Optional video-to-foley backup (--video mode):
+# mmaudio

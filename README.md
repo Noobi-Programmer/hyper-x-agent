@@ -19,6 +19,7 @@
 - `hackathon-motion-director` & `remotion-resolve-overlays` — Remotion MP4 explainers & transparent DaVinci Resolve overlays
 - `ppt-creator` — 16:9 interactive HTML & native `.pptx` slide decks
 - `media-asset-harvester` — Zero-login PNG/video/audio/Lottie harvesting + FFmpeg
+- `local-sfx-generator` — 8GB VRAM local `TangoFlux` / `MMAudio` SFX -> 48kHz 24-bit WAV
 - `mcp-skill-safety-vetting` — 6-point MCP/skill audit & NVIDIA SkillSpector quarantine gate
 - `agent-guardrails-defense` — 3-layer permission deny rules, `PreToolUse` hooks & security scanner
 - `mcp-server-wiring` — Cross-agent GitHub, Filesystem & Paper Desktop MCP setup
