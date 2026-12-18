@@ -1,12 +1,9 @@
 /**
- * Multi-Provider Free-Tier & Local-Offline LLM Router (OpenAI-compatible).
- * Automatically fails over on HTTP 429 / 5xx / timeout across configured providers:
- *   - Local Ollama (OLLAMA_BASE_URL, optional OLLAMA_MODEL)
- *   - Groq (GROQ_API_KEY)
- *   - Cerebras (CEREBRAS_API_KEY)
- *   - OpenRouter free models (OPENROUTER_API_KEY)
- *   - NVIDIA NIM (NVIDIA_API_KEY)
- *   - Google Gemini OpenAI-compat (GEMINI_API_KEYS / GEMINI_API_KEY)
+ * Master-Slave Multi-Provider LLM Router (OpenAI-compatible).
+ * Supports Dual-Instance Local Ollama + Cloud Free-Tier Failover:
+ *   - Tier 1 (fast, port 11435 AMD iGPU Vulkan): OLLAMA_FAST_URL / OLLAMA_FAST_MODEL
+ *   - Tier 2 (smart, port 11434 RTX 5060 8GB CUDA): OLLAMA_BASE_URL / OLLAMA_SMART_MODEL
+ *   - Cloud Free-Tier Failover: Groq, Cerebras, OpenRouter :free, NVIDIA NIM, Gemini
  */
 
 export interface ChatMessage {
@@ -14,12 +11,16 @@ export interface ChatMessage {
   content: string;
 }
 
+export type LocalTier = "fast" | "smart";
+
 export interface RouterOptions {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
   preferLocal?: boolean;
+  localTier?: LocalTier;
+  numCtx?: number;
 }
 
 export interface RouterResult {
@@ -35,6 +36,7 @@ interface ProviderConfig {
   apiKey: string;
   model: string;
   isLocal: boolean;
+  numCtx?: number;
 }
 
 interface OpenAiChatResponse {
@@ -53,20 +55,43 @@ function readEnv(key: string): string | undefined {
 class FreeLlmRouter {
   private cooldownUntil = new Map<string, number>();
 
-  private getProviders(preferLocal: boolean): ProviderConfig[] {
+  private getProviders(preferLocal: boolean, localTier: LocalTier, numCtx: number): ProviderConfig[] {
     const candidates: ProviderConfig[] = [];
 
-    const ollamaModel = readEnv("OLLAMA_MODEL");
-    const ollamaBase = readEnv("OLLAMA_BASE_URL");
-    if (ollamaModel || ollamaBase) {
-      const base = (ollamaBase ?? "http://localhost:11434").replace(/\/+$/, "");
-      candidates.push({
-        name: "ollama",
-        endpoint: `${base}/v1/chat/completions`,
-        apiKey: "ollama",
-        model: ollamaModel ?? "igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
-        isLocal: true,
-      });
+    const fastBase = (readEnv("OLLAMA_FAST_URL") ?? "http://127.0.0.1:11435").replace(/\/+$/, "");
+    const fastModel =
+      readEnv("OLLAMA_FAST_MODEL") ??
+      "hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF:Q4_K_M";
+
+    const smartBase = (readEnv("OLLAMA_BASE_URL") ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const smartModel =
+      readEnv("OLLAMA_SMART_MODEL") ??
+      readEnv("OLLAMA_MODEL") ??
+      "hf.co/mradermacher/Qwen3.5-9B-heretic-v2-GGUF:Q4_K_M";
+
+    const tier1: ProviderConfig = {
+      name: "ollama-tier1-igpu",
+      endpoint: `${fastBase}/v1/chat/completions`,
+      apiKey: "ollama",
+      model: fastModel,
+      isLocal: true,
+      numCtx: Math.min(numCtx, 8192),
+    };
+    const tier2: ProviderConfig = {
+      name: "ollama-tier2-rtx",
+      endpoint: `${smartBase}/v1/chat/completions`,
+      apiKey: "ollama",
+      model: smartModel,
+      isLocal: true,
+      numCtx,
+    };
+
+    if (preferLocal) {
+      if (localTier === "fast") {
+        candidates.push(tier1, tier2);
+      } else {
+        candidates.push(tier2, tier1);
+      }
     }
 
     const groqKey = readEnv("GROQ_API_KEY");
@@ -130,21 +155,20 @@ class FreeLlmRouter {
 
     if (candidates.length === 0) {
       throw new Error(
-        "FREE_ROUTER_NO_PROVIDERS: Set at least one of OLLAMA_MODEL, GROQ_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY, or GEMINI_API_KEYS."
+        "FREE_ROUTER_NO_PROVIDERS: Enable preferLocal or set GROQ_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY, or GEMINI_API_KEYS."
       );
     }
 
-    const ordered = preferLocal
-      ? [...candidates.filter((c) => c.isLocal), ...candidates.filter((c) => !c.isLocal)]
-      : candidates;
-
     const now = Date.now();
-    const ready = ordered.filter((p) => now >= (this.cooldownUntil.get(p.name) ?? 0));
-    return ready.length > 0 ? ready : ordered;
+    const ready = candidates.filter((p) => now >= (this.cooldownUntil.get(p.name) ?? 0));
+    return ready.length > 0 ? ready : candidates;
   }
 
   public async chat(options: RouterOptions): Promise<RouterResult> {
-    const providers = this.getProviders(options.preferLocal ?? true);
+    const preferLocal = options.preferLocal ?? true;
+    const localTier = options.localTier ?? "fast";
+    const numCtx = options.numCtx ?? 16_384;
+    const providers = this.getProviders(preferLocal, localTier, numCtx);
     const timeoutMs = Math.min(options.timeoutMs ?? 15_000, 15_000);
     let lastError: Error | null = null;
     let attempts = 0;
@@ -155,18 +179,23 @@ class FreeLlmRouter {
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
       try {
+        const bodyPayload: Record<string, unknown> = {
+          model: provider.model,
+          messages: options.messages,
+          temperature: options.temperature ?? 0.2,
+          max_tokens: options.maxTokens ?? 2048,
+        };
+        if (provider.isLocal && provider.numCtx) {
+          bodyPayload.options = { num_ctx: provider.numCtx };
+        }
+
         const res = await fetch(provider.endpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${provider.apiKey}`,
           },
-          body: JSON.stringify({
-            model: provider.model,
-            messages: options.messages,
-            temperature: options.temperature ?? 0.2,
-            max_tokens: options.maxTokens ?? 2048,
-          }),
+          body: JSON.stringify(bodyPayload),
           signal: controller.signal,
         });
 

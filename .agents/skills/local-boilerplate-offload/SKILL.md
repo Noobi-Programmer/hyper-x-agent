@@ -1,28 +1,24 @@
 ---
 name: local-boilerplate-offload
-description: Conserves Antigravity credits by offloading repetitive boilerplate automation (scaffolding, JSON transforms, summaries, batch tagging) to local Ollama qwen3:8b on 8GB VRAM while keeping Gemini Antigravity as orchestrator.
+description: Master-Slave harness keeping Gemini Antigravity (2x AI Pro) as orchestrator while offloading boilerplate to dual-instance Ollama (Tier 1 AMD iGPU 11435 + Tier 2 RTX 5060 11434).
 ---
 
-# Local Boilerplate Offload (`Gemini Brain + Ollama Worker`)
+# Master-Slave Boilerplate Offload
 
-## Role Split
-- **Brain & Orchestrator (Gemini Antigravity):** System architecture, contract locking (`SPEC.md`, `contracts.ts`), multi-file debugging, security review, and final QA.
-- **Local Boilerplate Worker (Ollama on 8GB RTX 5060 — prefer Heretic builds `<= 6 GB`):**
-  - `igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M` (~5.3 GB) — Repetitive code/test scaffolding, JSON schema transforms, commit/PR drafts, log summarization, batch file processing.
-  - `qwen3-vl:4b` (~3.3 GB) — Screenshot/frame inspection and OCR.
+## 1. Master Brain (2x Gemini AI Pro — Antigravity)
+Keep on Gemini Pro:
+- Multi-file architecture, `SPEC.md` / `contracts.ts` locks, Remotion/Resolve storyboarding
+- Tasks > 16k tokens, multimodal frame/UI inspection, or any subtask failing Tier-2 twice
 
-## 8GB VRAM Guardrails
-- Keep `num_ctx` at `8192`–`16384` so weights + KV cache stay 100% in GPU VRAM without CPU spillover.
-- Verify GPU residency with `ollama ps` (`100% GPU`).
+## 2. Dual-Instance Local Slaves (Launch via `scripts/start-ollama-dual.ps1`)
+- **Tier 1 — Hyper-Fast (`127.0.0.1:11435`, AMD iGPU Vulkan, `CUDA_VISIBLE_DEVICES=-1`):**
+  - Models: `hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF:Q4_K_M` (~2.8 GB) or `qwen3.5:4b` (3.4 GB) / `qwen3:1.7b` (1.4 GB)
+  - Tasks: Git commits, JSON/YAML transforms, log filtering, TangoFlux SFX prompt tagging
+- **Tier 2 — Smarter Reasoning (`127.0.0.1:11434`, RTX 5060 8GB CUDA, `OLLAMA_KV_CACHE_TYPE=q8_0`):**
+  - Models: `hf.co/mradermacher/Qwen3.5-9B-heretic-v2-GGUF:Q4_K_M` (~5.5 GB) or `igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M` (~5.3 GB)
+  - Tasks: Remotion/TypeScript/Python boilerplate, regex/SQL, stack-trace debugging (`num_ctx: 8192–16384`)
+  - **VRAM Guardrail:** If `nvidia-smi` reports `< 6.2 GB` free (Resolve/TangoFlux active), skip Tier 2 and route to Tier 1 or Gemini Master.
 
-## Local Worker Invocation (`http://localhost:11434`)
-Use `templates/freeLlmRouter.ts` (`preferLocal: true`) or call Ollama directly:
-```bash
-curl -s http://localhost:11434/api/generate -d '{
-  "model": "igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
-  "prompt": "Generate strict TypeScript Zod schema for...",
-  "stream": false,
-  "options": { "num_ctx": 8192, "temperature": 0.1 }
-}'
-```
-Always validate local worker output with `tsc --noEmit` and `audit-static.mjs` before accepting.
+## 3. Router Usage (`templates/freeLlmRouter.ts`)
+- Call `freeLlmRouter.chat({ messages, localTier: "fast" | "smart", numCtx: 8192 })`.
+- Always verify local slave output with `tsc --noEmit` and `audit-static.mjs`.
