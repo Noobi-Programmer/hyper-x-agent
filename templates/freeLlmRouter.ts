@@ -64,7 +64,7 @@ class FreeLlmRouter {
         name: "ollama",
         endpoint: `${base}/v1/chat/completions`,
         apiKey: "ollama",
-        model: ollamaModel ?? "R4C3R/qwen3-8b-heretic",
+        model: ollamaModel ?? "igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
         isLocal: true,
       });
     }
