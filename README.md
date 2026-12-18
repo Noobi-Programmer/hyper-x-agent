@@ -26,6 +26,7 @@
 - `local-rag-fastapi` — `$0`-tier Ollama + ChromaDB + FastAPI RAG pipeline
 - `structured-prompt-patterns` — Role, Iterative, Chain-of-Thought & Adversarial prompting
 - `openmausbot-setup` — Quarantine-vetted `OpenMausBot` setup with free-tier/local routing (`templates/freeLlmRouter.ts`)
+- `local-boilerplate-offload` — Conserve Antigravity credits by routing boilerplate to local Ollama `qwen3:8b`
 - `contract-architect`, `sarvam-voice-pipeline`, `accessible-clinical-ui`, `google-ai-search`, `adversarial-qa`
 
 ## Quickstart

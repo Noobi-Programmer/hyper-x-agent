@@ -64,7 +64,7 @@ class FreeLlmRouter {
         name: "ollama",
         endpoint: `${base}/v1/chat/completions`,
         apiKey: "ollama",
-        model: ollamaModel ?? "qwen2.5-coder:7b",
+        model: ollamaModel ?? "qwen3:8b",
         isLocal: true,
       });
     }
