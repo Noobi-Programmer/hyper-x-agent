@@ -1,8 +1,9 @@
 /**
  * Master-Slave Multi-Provider LLM Router (OpenAI-compatible).
- * Supports Dual-Instance Local Ollama + Cloud Free-Tier Failover:
- *   - Tier 1 (fast, port 11435 AMD iGPU Vulkan): OLLAMA_FAST_URL / OLLAMA_FAST_MODEL
- *   - Tier 2 (smart, port 11434 RTX 5060 8GB CUDA): OLLAMA_BASE_URL / OLLAMA_SMART_MODEL
+ * Reads local model tags & num_ctx dynamically from C:\Users\abini\Assets\hyperx-vault\local-models.json
+ * (override via LOCAL_MODELS_PATH) with env var and hardcoded fallbacks:
+ *   - Tier 1 (fast, port 11435 AMD iGPU Vulkan): tier1_igpu
+ *   - Tier 2 (smart, port 11434 RTX 5060 8GB CUDA): tier2_dgpu
  *   - Cloud Free-Tier Failover: Groq, Cerebras, OpenRouter :free, NVIDIA NIM, Gemini
  */
 
@@ -30,6 +31,19 @@ export interface RouterResult {
   attempts: number;
 }
 
+interface LocalTierConfig {
+  host?: string;
+  primary?: string;
+  fast?: string;
+  vision?: string;
+  num_ctx?: number;
+}
+
+interface LocalModelsFile {
+  tier1_igpu?: LocalTierConfig;
+  tier2_dgpu?: LocalTierConfig;
+}
+
 interface ProviderConfig {
   name: string;
   endpoint: string;
@@ -47,27 +61,56 @@ interface OpenAiChatResponse {
   }>;
 }
 
+const DEFAULT_LOCAL_MODELS_PATH = "C:\\Users\\abini\\Assets\\hyperx-vault\\local-models.json";
+
+interface NodeProcLike {
+  env?: Record<string, string | undefined>;
+  getBuiltinModule?: (id: string) => {
+    existsSync: (p: string) => boolean;
+    readFileSync: (p: string, enc: string) => string;
+  } | undefined;
+}
+
+function getProc(): NodeProcLike | undefined {
+  return (globalThis as { process?: NodeProcLike }).process;
+}
+
 function readEnv(key: string): string | undefined {
-  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
-  return proc?.env?.[key];
+  return getProc()?.env?.[key];
+}
+
+function loadLocalModelsConfig(): LocalModelsFile {
+  const configPath = readEnv("LOCAL_MODELS_PATH") ?? DEFAULT_LOCAL_MODELS_PATH;
+  try {
+    const fsMod = getProc()?.getBuiltinModule?.("node:fs");
+    if (!fsMod || !fsMod.existsSync(configPath)) return {};
+    return JSON.parse(fsMod.readFileSync(configPath, "utf8")) as LocalModelsFile;
+  } catch {
+    return {};
+  }
 }
 
 class FreeLlmRouter {
   private cooldownUntil = new Map<string, number>();
 
-  private getProviders(preferLocal: boolean, localTier: LocalTier, numCtx: number): ProviderConfig[] {
+  private getProviders(preferLocal: boolean, localTier: LocalTier, numCtxOverride?: number): ProviderConfig[] {
     const candidates: ProviderConfig[] = [];
+    const cfg = loadLocalModelsConfig();
 
-    const fastBase = (readEnv("OLLAMA_FAST_URL") ?? "http://127.0.0.1:11435").replace(/\/+$/, "");
+    const fastBase = (readEnv("OLLAMA_FAST_URL") ?? cfg.tier1_igpu?.host ?? "http://127.0.0.1:11435").replace(/\/+$/, "");
     const fastModel =
       readEnv("OLLAMA_FAST_MODEL") ??
-      "hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF:Q4_K_M";
+      cfg.tier1_igpu?.primary ??
+      "qwen3.5:4b";
+    const fastCtx = numCtxOverride ?? cfg.tier1_igpu?.num_ctx ?? 8192;
 
-    const smartBase = (readEnv("OLLAMA_BASE_URL") ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const smartBase = (readEnv("OLLAMA_BASE_URL") ?? cfg.tier2_dgpu?.host ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
     const smartModel =
       readEnv("OLLAMA_SMART_MODEL") ??
       readEnv("OLLAMA_MODEL") ??
+      cfg.tier2_dgpu?.primary ??
       "hf.co/mradermacher/Qwen3.5-9B-heretic-v2-GGUF:Q4_K_M";
+    const smartCtx = numCtxOverride ?? cfg.tier2_dgpu?.num_ctx ?? 16_384;
 
     const tier1: ProviderConfig = {
       name: "ollama-tier1-igpu",
@@ -75,7 +118,7 @@ class FreeLlmRouter {
       apiKey: "ollama",
       model: fastModel,
       isLocal: true,
-      numCtx: Math.min(numCtx, 8192),
+      numCtx: fastCtx,
     };
     const tier2: ProviderConfig = {
       name: "ollama-tier2-rtx",
@@ -83,7 +126,7 @@ class FreeLlmRouter {
       apiKey: "ollama",
       model: smartModel,
       isLocal: true,
-      numCtx,
+      numCtx: smartCtx,
     };
 
     if (preferLocal) {
@@ -167,8 +210,7 @@ class FreeLlmRouter {
   public async chat(options: RouterOptions): Promise<RouterResult> {
     const preferLocal = options.preferLocal ?? true;
     const localTier = options.localTier ?? "fast";
-    const numCtx = options.numCtx ?? 16_384;
-    const providers = this.getProviders(preferLocal, localTier, numCtx);
+    const providers = this.getProviders(preferLocal, localTier, options.numCtx);
     const timeoutMs = Math.min(options.timeoutMs ?? 15_000, 15_000);
     let lastError: Error | null = null;
     let attempts = 0;
