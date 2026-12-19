@@ -25,3 +25,7 @@ Always expand short labels into concrete acoustic prompts specifying texture, tr
   - *(License note: TangoFlux weights are non-commercial research; swap to Stable Audio Open 1.0 for commercial workloads.)*
 - **Video-to-SFX Foley (`--video <path>`):** Routes to `MMAudio` (~6 GB VRAM) for frame-synced foley on muted B-roll.
 - **DaVinci-Ready Post-Processing:** FFmpeg trims leading/trailing silence, applies 15ms fade-in/out, peak-normalizes to `-3 dB`, and writes **48 kHz 24-bit stereo `.wav`** to `./media/sfx_generated/<slug>.wav`.
+
+## CC0 Vault Fetching & `-14 LUFS` Mix Rules
+- See `references/sfx-vault-and-mix-rules.md` for CC0 sources, 3-layer hit recipe, and peak dB targets relative to `-14 LUFS` voiceover.
+- Use `scripts/sfx_scout.py` (`--mode freesound|youtube|index`) to fetch CC0 SFX, normalize to `48 kHz 24-bit` (`-1.0 dBFS`), and index duration + brightness (`Hz`) in `sfx_vault.json`.
