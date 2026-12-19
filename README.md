@@ -21,6 +21,7 @@
 - `media-asset-harvester` — Zero-login PNG/video/audio/Lottie harvesting + FFmpeg
 - `local-sfx-generator` — 8GB VRAM local `TangoFlux` / `MMAudio` SFX -> 48kHz 24-bit WAV
 - `blender-motion-vfx` — Blender 5.2+ MCP, voxel/cloud reveals & RGBA alpha overlays for Resolve
+- `visual-scout` — High-res Pinterest/Bing scraper + SigLIP2 watermark gate + BiRefNet FP16 cutouts
 - `mcp-skill-safety-vetting` — 6-point MCP/skill audit & NVIDIA SkillSpector quarantine gate
 - `agent-guardrails-defense` — 3-layer permission deny rules, `PreToolUse` hooks & security scanner
 - `mcp-server-wiring` — Cross-agent GitHub, Filesystem & Paper Desktop MCP setup
