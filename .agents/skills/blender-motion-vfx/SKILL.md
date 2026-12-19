@@ -31,3 +31,10 @@ Run headless via `scripts/voxel_cloud_intro.py`:
 ```powershell
 "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --python .agents/skills/blender-motion-vfx/scripts/voxel_cloud_intro.py
 ```
+
+## 5. Free CC0 3D Assets (Poly Haven, ambientCG & `asset-gate`)
+- See `references/free-3d-assets.md` for `codepawl/asset-gate` MCP config, CC0 sources, and style tags.
+- Fetch HDRIs/models/textures directly with zero scraping:
+  ```powershell
+  python .agents/skills/blender-motion-vfx/scripts/fetch_3d_assets.py --source polyhaven --type hdris --query studio --resolution 1k --limit 1
+  ```
